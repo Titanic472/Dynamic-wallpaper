@@ -3,16 +3,20 @@
 #include <SFML/Graphics.hpp>
 #include <vector>
 #include <list>
+#include <random>
 
 using namespace std;
 
 // magic number to spawn worker behind icons
 const int WM_SPAWN_WORKER = 0x052C;
 #define START_Y 0
-#define DEFAULT_FADE_SPEED 15
+#define DEFAULT_FADE_SPEED 30
+#define MIN_FLICKER_TIME 8
+#define MAX_FLICKER_RANGE 8
 #define FONT_SIZE 24
-#define COLUMN_SPAWN_CHANCE 200
-#define SINGLE_FRAME_TIME 0.01f
+#define COLUMN_SPAWN_CHANCE 110
+#define CHAR_SWAP_CHANCE 3
+#define SINGLE_FRAME_TIME 0.07f
 
 BOOL CALLBACK EnumWindowsProc(HWND hwnd, LPARAM lParam) {
     // SHELLDLL_DefView is object containing icons
@@ -34,12 +38,12 @@ BOOL CALLBACK EnumWindowsProc(HWND hwnd, LPARAM lParam) {
 }
 
 
-void drawChar(char charToDraw, sf::Vector2f position, sf::Color color, sf::Text &text, sf::RenderWindow &window){
+void drawChar(char charToDraw, sf::Vector2f position, sf::Color color, sf::Text &text, sf::RenderTexture &textureBuffer){
     text.setString(string(1, charToDraw));
     text.setFillColor(color);
     text.setPosition(position);
 
-    window.draw(text);
+    textureBuffer.draw(text);
 }
 
 
@@ -47,7 +51,9 @@ struct fallingColumn{
     sf::Vector2f position;
     list<char> columnValues;
     int fadeSpeed = DEFAULT_FADE_SPEED;
-    bool fading = false;
+    int flicker_time;
+    int flicker_speed;
+    int fading = 0;
 };
 
 
@@ -123,15 +129,32 @@ int main(){
     // connect window to render
     sf::RenderWindow window(wallpaperWindow);
 
+    // load glow shader
+    sf::RenderTexture textureBuffer(sf::Vector2u(screenWidth, screenHeight));
+    sf::Shader glowShader;
+    if (!glowShader.loadFromFile("glow_shader.frag", sf::Shader::Type::Fragment)) {
+        std::cerr << "Failed to load shader." << std::endl;
+        return -1;
+    }
+
+    glowShader.setUniform("u_texture", sf::Shader::CurrentTexture);
+    glowShader.setUniform("u_intensity", 1.6f);
+
     //clock to ensure linear time dependency of updates
     sf::Clock clock;
 
     sf::Time updateInterval = sf::seconds(SINGLE_FRAME_TIME);
     sf::Time timeAccumulator = sf::Time::Zero;
 
+    // BETTER RANDOM
     srand(time(nullptr));
+    static random_device rd;
+    static mt19937 gen(rd());
+    uniform_int_distribution<> d100(0, 99);
 
     int availableSpawnSpace = screenWidth / FONT_SIZE;
+    uniform_int_distribution<> randomizeSpawnPosition(0, availableSpawnSpace);
+
 
     vector<fallingColumn> columns;
 
@@ -145,19 +168,22 @@ int main(){
             DispatchMessageA(&msg);
         }
 
+        bool updated = false;
+
         while (timeAccumulator >= updateInterval) {
-            window.clear(sf::Color::Black);
+            textureBuffer.clear(sf::Color::Black);
 
             // generate new columns
             // handles multiple spawns at the same time
             int spawn = COLUMN_SPAWN_CHANCE;
-            while(rand() % 100 < spawn){
+            while(d100(gen) < spawn){
                 spawn -= 100;
                 fallingColumn column;
-                float posX = rand() % (availableSpawnSpace + 1) * FONT_SIZE;
+                float posX = randomizeSpawnPosition(gen) * FONT_SIZE;
+                column.flicker_time = MIN_FLICKER_TIME + rand() % (MAX_FLICKER_RANGE + 1);
                 column.position = {posX, START_Y};
+
                 columns.push_back(column);
-                // column.fadeSpeed
             }
 
             // update existing columns
@@ -166,6 +192,7 @@ int main(){
                 fallingColumn& column = columns[i];
                 if(column.position.y >= screenHeight - FONT_SIZE){
                     column.columnValues.pop_back();
+                    column.fading += 1;
                     if(column.columnValues.empty()){
                         columns.erase(columns.begin() + i);
                         --i;
@@ -185,26 +212,44 @@ int main(){
             }
 
             // draw columns
-            for(const fallingColumn& column : columns){
+            for(fallingColumn& column : columns){
                 int i = 0;
-                for(char letter : column.columnValues){
+                for(char &letter : column.columnValues){
+                    if(d100(gen) < CHAR_SWAP_CHANCE)
+                        letter = randomChar();
                     sf::Vector2f position = column.position;
                     position.y -= i * FONT_SIZE;
                     sf::Color color;
                     if(i == 0)
                         color = sf::Color::White;
                     else
-                        color = sf::Color(0, 255 * (column.fadeSpeed - i) / column.fadeSpeed, 0);
+                        color = sf::Color(0, 255 * ((column.fadeSpeed - i - column.fading)) / column.fadeSpeed, 0);
 
-                    drawChar(letter, position, color, text, window);
+                    drawChar(letter, position, color, text, textureBuffer);
                     ++i;
                 }
             }
 
-            window.display();
+            // displaying full screen as texture on sprite to apply shader
+            textureBuffer.display();
 
             timeAccumulator -= updateInterval;
+            updated = true;
         }
+
+        if (updated) {
+            window.clear(sf::Color::Black);
+
+            sf::Sprite screenSprite(textureBuffer.getTexture());
+
+            // draw glowing letter background
+            window.draw(screenSprite, &glowShader);
+            // draw letters
+            window.draw(screenSprite, sf::BlendMode(sf::BlendMode::Factor::One, sf::BlendMode::Factor::One));
+
+            window.display();
+        }
+        Sleep(1);
     }
 
     ReleaseDC(wallpaperWindow, hdc);
