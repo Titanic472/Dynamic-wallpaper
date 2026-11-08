@@ -13,7 +13,9 @@ BOOL CALLBACK EnumWindowsProc(HWND hwnd, LPARAM lParam) {
     // defView is located at the same level as newly created worker
     if(defView != NULL){
         // searching for direct sibling of defView
+        HWND hwndNextSibling = GetWindow(hwnd, GW_HWNDNEXT);
         HWND worker = FindWindowExA(NULL, hwnd, "WorkerW", NULL);
+
         *(HWND*)lParam = worker;
 
         return FALSE;
@@ -43,7 +45,7 @@ int main(){
         return -1;
     }
 
-    WNDCLASSEXA window;
+    WNDCLASSEXA window = {};
 
     window.cbSize           = sizeof(WNDCLASSEXA);
     window.style            = CS_HREDRAW | CS_VREDRAW;
@@ -51,7 +53,57 @@ int main(){
     window.hInstance        = GetModuleHandle(NULL);
     window.lpszClassName    = "DynamicWallpaper";
 
-    RegisterClassExA(&wc)
+    RegisterClassExA(&window);
+
+    int screenWidth = GetSystemMetrics(SM_CXSCREEN);
+    int screenHeight = GetSystemMetrics(SM_CYSCREEN);
+
+    HWND wallpaperWindow = CreateWindowExA(
+        WS_EX_TOOLWINDOW,
+        "DynamicWallpaper",
+        "MatrixxWallpaper",
+        WS_VISIBLE | WS_POPUP,
+        0,
+        0,
+        screenWidth,
+        screenHeight,
+        NULL,
+        NULL,
+        window.hInstance,
+        NULL
+    );
+
+    SetParent(wallpaperWindow, worker);
+    // not working
+    // SetWindowPos(
+    //     wallpaperWindow, HWND_TOP,
+    //     0, 0,
+    //     0, 0,
+    //     SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE
+    // );
+
+    HDC hdc = GetDC(wallpaperWindow);
+    MSG msg = {0};
+
+    bool running = true;
+
+    while(running){
+
+        while (PeekMessageA(&msg, NULL, 0, 0, PM_REMOVE)) {
+            if (msg.message == WM_QUIT) running = false;
+            TranslateMessage(&msg);
+            DispatchMessageA(&msg);
+        }
+
+        HBRUSH brush = CreateSolidBrush(RGB(0, 0, 0));
+        RECT rect = {0, 0, screenWidth, screenHeight};
+        FillRect(hdc, &rect, brush);
+        DeleteObject(brush);
+
+        Sleep(16);
+    }
+
+    ReleaseDC(wallpaperWindow, hdc);
 
 
 
