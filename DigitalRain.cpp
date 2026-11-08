@@ -11,7 +11,8 @@ const int WM_SPAWN_WORKER = 0x052C;
 #define START_Y 0
 #define DEFAULT_FADE_SPEED 15
 #define FONT_SIZE 24
-#define COLUMN_SPAWN_CHANCE 10
+#define COLUMN_SPAWN_CHANCE 200
+#define SINGLE_FRAME_TIME 0.01f
 
 BOOL CALLBACK EnumWindowsProc(HWND hwnd, LPARAM lParam) {
     // SHELLDLL_DefView is object containing icons
@@ -44,7 +45,7 @@ void drawChar(char charToDraw, sf::Vector2f position, sf::Color color, sf::Text 
 
 struct fallingColumn{
     sf::Vector2f position;
-    string columnValues = "";
+    list<char> columnValues;
     int fadeSpeed = DEFAULT_FADE_SPEED;
     bool fading = false;
 };
@@ -125,7 +126,7 @@ int main(){
     //clock to ensure linear time dependency of updates
     sf::Clock clock;
 
-    sf::Time updateInterval = sf::seconds(0.016f);
+    sf::Time updateInterval = sf::seconds(SINGLE_FRAME_TIME);
     sf::Time timeAccumulator = sf::Time::Zero;
 
     srand(time(nullptr));
@@ -148,12 +149,13 @@ int main(){
             window.clear(sf::Color::Black);
 
             // generate new columns
-
-            if(rand() % 100 < COLUMN_SPAWN_CHANCE){
+            // handles multiple spawns at the same time
+            int spawn = COLUMN_SPAWN_CHANCE;
+            while(rand() % 100 < spawn){
+                spawn -= 100;
                 fallingColumn column;
                 float posX = rand() % (availableSpawnSpace + 1) * FONT_SIZE;
                 column.position = {posX, START_Y};
-                cout << "created";
                 columns.push_back(column);
                 // column.fadeSpeed
             }
@@ -163,7 +165,7 @@ int main(){
             for(int i = 0; i < columns.size(); ++i){
                 fallingColumn& column = columns[i];
                 if(column.position.y >= screenHeight - FONT_SIZE){
-                    column.columnValues.erase (column.columnValues.begin());
+                    column.columnValues.pop_back();
                     if(column.columnValues.empty()){
                         columns.erase(columns.begin() + i);
                         --i;
@@ -174,13 +176,18 @@ int main(){
                 else{
                     column.position.y += FONT_SIZE;
                     if(column.columnValues.size() <= column.fadeSpeed)
-                        column.columnValues += string(1, randomChar());
+                        column.columnValues.push_front(randomChar());
+                    else{
+                        column.columnValues.pop_back();
+                        column.columnValues.push_front(randomChar());
+                    }
                 }
             }
 
             // draw columns
             for(const fallingColumn& column : columns){
-                for(int i = 0; i < column.columnValues.size(); ++i){
+                int i = 0;
+                for(char letter : column.columnValues){
                     sf::Vector2f position = column.position;
                     position.y -= i * FONT_SIZE;
                     sf::Color color;
@@ -188,8 +195,9 @@ int main(){
                         color = sf::Color::White;
                     else
                         color = sf::Color(0, 255 * (column.fadeSpeed - i) / column.fadeSpeed, 0);
-                    cout << 255 * (column.fadeSpeed - i) / column.fadeSpeed << endl;
-                    drawChar(column.columnValues[i], position, color, text, window);
+
+                    drawChar(letter, position, color, text, window);
+                    ++i;
                 }
             }
 
