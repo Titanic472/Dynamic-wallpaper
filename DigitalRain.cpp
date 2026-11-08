@@ -1,5 +1,6 @@
 #include <windows.h>
 #include <iostream>
+#include <SFML/Graphics.hpp>
 
 using namespace std;
 
@@ -25,6 +26,20 @@ BOOL CALLBACK EnumWindowsProc(HWND hwnd, LPARAM lParam) {
     return TRUE; // Continue enumeration
 }
 
+
+void drawChar(char charToDraw, sf::Vector2f position, sf::Color color, sf::Text &text, sf::RenderWindow &window){
+    text.setString(string(1, charToDraw));
+    text.setFillColor(color);
+    text.setPosition(position);
+
+    window.draw(text);
+}
+
+
+char randomChar(){
+    return('A' + rand() % ('A' - '@'));
+}
+
 int main(){
     //get progman
     HWND progman = FindWindow("Progman", NULL);
@@ -45,15 +60,15 @@ int main(){
         return -1;
     }
 
-    WNDCLASSEXA window = {};
+    WNDCLASSEXA windowClass = {};
 
-    window.cbSize           = sizeof(WNDCLASSEXA);
-    window.style            = CS_HREDRAW | CS_VREDRAW;
-    window.lpfnWndProc      = DefWindowProcA;
-    window.hInstance        = GetModuleHandle(NULL);
-    window.lpszClassName    = "DynamicWallpaper";
+    windowClass.cbSize           = sizeof(WNDCLASSEXA);
+    windowClass.style            = CS_HREDRAW | CS_VREDRAW;
+    windowClass.lpfnWndProc      = DefWindowProcA;
+    windowClass.hInstance        = GetModuleHandle(NULL);
+    windowClass.lpszClassName    = "DynamicWallpaper";
 
-    RegisterClassExA(&window);
+    RegisterClassExA(&windowClass);
 
     int screenWidth = GetSystemMetrics(SM_CXVIRTUALSCREEN);
     int screenHeight = GetSystemMetrics(SM_CYVIRTUALSCREEN);
@@ -71,38 +86,30 @@ int main(){
         screenHeight,
         NULL,
         NULL,
-        window.hInstance,
+        windowClass.hInstance,
         NULL
     );
 
     SetParent(wallpaperWindow, worker);
-
-    // not working
-    // SetWindowPos(
-    //     wallpaperWindow, HWND_TOP,
-    //     0, 0,
-    //     0, 0,
-    //     SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE
-    // );
-
-
-    RECT wr, cr;
-    GetWindowRect(worker, &wr);
-    GetWindowRect(wallpaperWindow, &cr);
-
-    cout << "SetParent ok: " << (GetParent(wallpaperWindow) == worker) << "\n";
-    cout << "worker visible: " << IsWindowVisible(worker) << "\n";
-    cout << "worker rect: " << wr.left << "," << wr.top << " - " << wr.right << "," << wr.bottom << "\n";
-    cout << "child visible: " << IsWindowVisible(wallpaperWindow) << "\n";
-    cout << "child rect: " << cr.left << "," << cr.top << " - " << cr.right << "," << cr.bottom << "\n";
-    cout << "child is WS_CHILD: " << ((GetWindowLongPtrA(wallpaperWindow, GWL_STYLE) & WS_CHILD) != 0) << "\n";
-
 
     HDC hdc = GetDC(wallpaperWindow);
     MSG msg = {0};
 
     bool running = true;
     int r = 0;
+
+    sf::RenderWindow window(wallpaperWindow);
+
+    sf::Font font;
+    if (!font.openFromFile("font.ttf")) {
+        std::cerr << "Failed to load font." << std::endl;
+        return -1;
+    }
+    sf::Text text(font);
+    text.setCharacterSize(24);
+
+    srand(time(0));
+
 
     while(running){
 
@@ -112,13 +119,11 @@ int main(){
             DispatchMessageA(&msg);
         }
 
-        r = (r + 3) % 255;
-        HBRUSH brush = CreateSolidBrush(RGB(r, 0, 0));
-        RECT rect = {0, 0, screenWidth, screenHeight};
-        FillRect(hdc, &rect, brush);
-        DeleteObject(brush);
+        window.clear(sf::Color::Black);
 
-        Sleep(16);
+        drawChar(randomChar(), {0, 0}, sf::Color::Green, text, window);
+
+        window.display();
     }
 
     ReleaseDC(wallpaperWindow, hdc);
