@@ -55,14 +55,16 @@ int main(){
 
     RegisterClassExA(&window);
 
-    int screenWidth = GetSystemMetrics(SM_CXSCREEN);
-    int screenHeight = GetSystemMetrics(SM_CYSCREEN);
+    int screenWidth = GetSystemMetrics(SM_CXVIRTUALSCREEN);
+    int screenHeight = GetSystemMetrics(SM_CYVIRTUALSCREEN);
+
+    //origin is defaut to left most so no origin modification
 
     HWND wallpaperWindow = CreateWindowExA(
-        WS_EX_TOOLWINDOW,
+        0,
         "DynamicWallpaper",
         "MatrixxWallpaper",
-        WS_VISIBLE | WS_POPUP,
+        WS_POPUP | WS_VISIBLE,
         0,
         0,
         screenWidth,
@@ -74,6 +76,7 @@ int main(){
     );
 
     SetParent(wallpaperWindow, worker);
+
     // not working
     // SetWindowPos(
     //     wallpaperWindow, HWND_TOP,
@@ -82,10 +85,24 @@ int main(){
     //     SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE
     // );
 
+
+    RECT wr, cr;
+    GetWindowRect(worker, &wr);
+    GetWindowRect(wallpaperWindow, &cr);
+
+    cout << "SetParent ok: " << (GetParent(wallpaperWindow) == worker) << "\n";
+    cout << "worker visible: " << IsWindowVisible(worker) << "\n";
+    cout << "worker rect: " << wr.left << "," << wr.top << " - " << wr.right << "," << wr.bottom << "\n";
+    cout << "child visible: " << IsWindowVisible(wallpaperWindow) << "\n";
+    cout << "child rect: " << cr.left << "," << cr.top << " - " << cr.right << "," << cr.bottom << "\n";
+    cout << "child is WS_CHILD: " << ((GetWindowLongPtrA(wallpaperWindow, GWL_STYLE) & WS_CHILD) != 0) << "\n";
+
+
     HDC hdc = GetDC(wallpaperWindow);
     MSG msg = {0};
 
     bool running = true;
+    int r = 0;
 
     while(running){
 
@@ -95,7 +112,8 @@ int main(){
             DispatchMessageA(&msg);
         }
 
-        HBRUSH brush = CreateSolidBrush(RGB(0, 0, 0));
+        r = (r + 3) % 255;
+        HBRUSH brush = CreateSolidBrush(RGB(r, 0, 0));
         RECT rect = {0, 0, screenWidth, screenHeight};
         FillRect(hdc, &rect, brush);
         DeleteObject(brush);
