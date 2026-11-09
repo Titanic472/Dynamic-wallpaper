@@ -11,15 +11,15 @@ using namespace std;
 const int WM_SPAWN_WORKER = 0x052C;
 // fix if doesn't work on win 11
 const bool IS_WIN_11 = true; 
-#define START_Y 0
+#define FONT_SIZE 24
+#define START_Y -FONT_SIZE
 #define DEFAULT_FADE_SPEED 30
 #define MIN_FLICKER_TIME 8
 #define MAX_FLICKER_RANGE 8
-#define FONT_SIZE 24
 #define COLOR_INTENSITY 100
 #define COLUMN_SPAWN_CHANCE 110
 #define CHAR_SWAP_CHANCE 6
-#define SINGLE_FRAME_TIME 0.07f
+#define SINGLE_FRAME_TIME 0.1f
 
 BOOL CALLBACK EnumWindowsProc(HWND hwnd, LPARAM lParam) {
     // SHELLDLL_DefView is object containing icons
@@ -115,7 +115,7 @@ int main(){
         NULL
     );
 
-    // SetParent(wallpaperWindow, worker);
+    SetParent(wallpaperWindow, worker);
 
     MSG msg = {0};
 
