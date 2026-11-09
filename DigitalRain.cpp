@@ -10,14 +10,17 @@ using namespace std;
 // magic number to spawn worker behind icons
 const int WM_SPAWN_WORKER = 0x052C;
 // fix if doesn't work on win 11
-const bool IS_WIN_11 = true; 
+const bool IS_WIN_11 = false;
 #define FONT_SIZE 24
 #define START_Y -FONT_SIZE
-#define DEFAULT_FADE_SPEED 30
+#define DEFAULT_FADE_SPEED 20
 #define MIN_FLICKER_TIME 8
 #define MAX_FLICKER_RANGE 8
-#define COLOR_INTENSITY 100
-#define COLUMN_SPAWN_CHANCE 110
+#define FIRST_LETTER_COLOR 100, 100, 100
+#define COLUMN_COLOR_R 0
+#define COLUMN_COLOR_G 100
+#define COLUMN_COLOR_B 0
+#define COLUMN_SPAWN_CHANCE 140
 #define CHAR_SWAP_CHANCE 6
 #define SINGLE_FRAME_TIME 0.1f
 
@@ -75,7 +78,7 @@ int main(){
     }
     //send message to spawn worker behind icons
     SendMessageTimeout(progman, WM_SPAWN_WORKER, 0xD, 1, SMTO_NORMAL, 1000, nullptr);
-    
+
     // find worker
     HWND worker = NULL;
     EnumWindows(EnumWindowsProc, (LPARAM)&worker);
@@ -224,9 +227,11 @@ int main(){
                     position.y -= i * FONT_SIZE;
                     sf::Color color;
                     if(i == 0 && column.fading == 0)
-                        color = sf::Color(COLOR_INTENSITY, COLOR_INTENSITY, COLOR_INTENSITY);
-                    else
-                        color = sf::Color(0, COLOR_INTENSITY * ((column.fadeSpeed - i - column.fading)) / column.fadeSpeed, 0);
+                        color = sf::Color(FIRST_LETTER_COLOR);
+                    else{
+                        float fraction = (column.fadeSpeed - i - column.fading) / (float)column.fadeSpeed;
+                        color = sf::Color(COLUMN_COLOR_R * fraction, COLUMN_COLOR_G * fraction, COLUMN_COLOR_B * fraction);
+                    }
 
                     drawChar(letter, position, color, text, textureBuffer);
                     ++i;
@@ -249,7 +254,7 @@ int main(){
             window.draw(screenSprite, &glowShader);
             // draw letters
             // window.draw(screenSprite, sf::BlendMode(sf::BlendMode::Factor::One, sf::BlendMode::Factor::One));
-            
+
             window.display();
         }
         Sleep(1);

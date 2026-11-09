@@ -11,7 +11,7 @@ void main() {
     float total = 0.0;
 
     const int R = 5;
-    const float sigma = 2.0;
+    const float sigma = 2.5;
 
     for (int x = -R; x <= R; x++) {
         for (int y = -R; y <= R; y++) {
