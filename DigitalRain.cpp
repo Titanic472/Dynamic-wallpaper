@@ -16,8 +16,9 @@ const bool IS_WIN_11 = true;
 #define MIN_FLICKER_TIME 8
 #define MAX_FLICKER_RANGE 8
 #define FONT_SIZE 24
+#define COLOR_INTENSITY 100
 #define COLUMN_SPAWN_CHANCE 110
-#define CHAR_SWAP_CHANCE 8
+#define CHAR_SWAP_CHANCE 6
 #define SINGLE_FRAME_TIME 0.07f
 
 BOOL CALLBACK EnumWindowsProc(HWND hwnd, LPARAM lParam) {
@@ -114,7 +115,7 @@ int main(){
         NULL
     );
 
-    SetParent(wallpaperWindow, worker);
+    // SetParent(wallpaperWindow, worker);
 
     MSG msg = {0};
 
@@ -223,9 +224,9 @@ int main(){
                     position.y -= i * FONT_SIZE;
                     sf::Color color;
                     if(i == 0 && column.fading == 0)
-                        color = sf::Color::White;
+                        color = sf::Color(COLOR_INTENSITY, COLOR_INTENSITY, COLOR_INTENSITY);
                     else
-                        color = sf::Color(0, 255 * ((column.fadeSpeed - i - column.fading)) / column.fadeSpeed, 0);
+                        color = sf::Color(0, COLOR_INTENSITY * ((column.fadeSpeed - i - column.fading)) / column.fadeSpeed, 0);
 
                     drawChar(letter, position, color, text, textureBuffer);
                     ++i;
@@ -247,7 +248,7 @@ int main(){
             // draw glowing letter background
             window.draw(screenSprite, &glowShader);
             // draw letters
-            window.draw(screenSprite, sf::BlendMode(sf::BlendMode::Factor::One, sf::BlendMode::Factor::One));
+            // window.draw(screenSprite, sf::BlendMode(sf::BlendMode::Factor::One, sf::BlendMode::Factor::One));
             
             window.display();
         }
