@@ -9,13 +9,15 @@ using namespace std;
 
 // magic number to spawn worker behind icons
 const int WM_SPAWN_WORKER = 0x052C;
+// fix if doesn't work on win 11
+const bool IS_WIN_11 = true; 
 #define START_Y 0
 #define DEFAULT_FADE_SPEED 30
 #define MIN_FLICKER_TIME 8
 #define MAX_FLICKER_RANGE 8
 #define FONT_SIZE 24
 #define COLUMN_SPAWN_CHANCE 110
-#define CHAR_SWAP_CHANCE 3
+#define CHAR_SWAP_CHANCE 8
 #define SINGLE_FRAME_TIME 0.07f
 
 BOOL CALLBACK EnumWindowsProc(HWND hwnd, LPARAM lParam) {
@@ -25,10 +27,11 @@ BOOL CALLBACK EnumWindowsProc(HWND hwnd, LPARAM lParam) {
     // defView is located at the same level as newly created worker
     if(defView != NULL){
         // searching for direct sibling of defView
-        HWND hwndNextSibling = GetWindow(hwnd, GW_HWNDNEXT);
-        HWND worker = FindWindowExA(NULL, hwnd, "WorkerW", NULL);
-
-        *(HWND*)lParam = worker;
+        // HWND hwndNextSibling = GetWindow(hwnd, GW_HWNDNEXT);
+        if(IS_WIN_11)
+            *(HWND*)lParam = FindWindowExA(hwnd, NULL, "WorkerW", NULL); // worker is progman's child
+        else
+            *(HWND*)lParam = FindWindowExA(NULL, hwnd, "WorkerW", NULL); // worker is progman's sibling located between progman and SHELLDLL_DefView
 
         return FALSE;
     }
@@ -62,6 +65,7 @@ char randomChar(){
 }
 
 int main(){
+    SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     //get progman
     HWND progman = FindWindow("Progman", NULL);
     if (!progman) {
@@ -69,10 +73,9 @@ int main(){
         return -1;
     }
     //send message to spawn worker behind icons
-    SendMessageTimeout(progman, WM_SPAWN_WORKER, 0, 0, SMTO_NORMAL, 1000, nullptr);
-
+    SendMessageTimeout(progman, WM_SPAWN_WORKER, 0xD, 1, SMTO_NORMAL, 1000, nullptr);
+    
     // find worker
-
     HWND worker = NULL;
     EnumWindows(EnumWindowsProc, (LPARAM)&worker);
 
@@ -113,7 +116,6 @@ int main(){
 
     SetParent(wallpaperWindow, worker);
 
-    HDC hdc = GetDC(wallpaperWindow);
     MSG msg = {0};
 
     bool running = true;
@@ -220,7 +222,7 @@ int main(){
                     sf::Vector2f position = column.position;
                     position.y -= i * FONT_SIZE;
                     sf::Color color;
-                    if(i == 0)
+                    if(i == 0 && column.fading == 0)
                         color = sf::Color::White;
                     else
                         color = sf::Color(0, 255 * ((column.fadeSpeed - i - column.fading)) / column.fadeSpeed, 0);
@@ -246,13 +248,11 @@ int main(){
             window.draw(screenSprite, &glowShader);
             // draw letters
             window.draw(screenSprite, sf::BlendMode(sf::BlendMode::Factor::One, sf::BlendMode::Factor::One));
-
+            
             window.display();
         }
         Sleep(1);
     }
-
-    ReleaseDC(wallpaperWindow, hdc);
 
     return 0;
 }
