@@ -10,15 +10,15 @@ using namespace std;
 // magic number to spawn worker behind icons
 const int WM_SPAWN_WORKER = 0x052C;
 // fix if doesn't work on win 11
-const bool IS_WIN_11 = false;
+const bool IS_WIN_11 = true;
 #define FONT_SIZE 24
 #define START_Y -FONT_SIZE
 #define DEFAULT_FADE_SPEED 20
 #define MIN_FLICKER_TIME 8
 #define MAX_FLICKER_RANGE 8
 #define FIRST_LETTER_COLOR 100, 100, 100
-#define COLUMN_COLOR_R 0
-#define COLUMN_COLOR_G 100
+#define COLUMN_COLOR_R 100
+#define COLUMN_COLOR_G 0
 #define COLUMN_COLOR_B 0
 #define COLUMN_SPAWN_CHANCE 140
 #define CHAR_SWAP_CHANCE 6
@@ -33,7 +33,8 @@ BOOL CALLBACK EnumWindowsProc(HWND hwnd, LPARAM lParam) {
         // searching for direct sibling of defView
         // HWND hwndNextSibling = GetWindow(hwnd, GW_HWNDNEXT);
         if(IS_WIN_11)
-            *(HWND*)lParam = FindWindowExA(hwnd, NULL, "WorkerW", NULL); // worker is progman's child
+            // *(HWND*)lParam = FindWindowExA(hwnd, NULL, "WorkerW", NULL); // worker is progman's child
+            *(HWND*)lParam = defView;
         else
             *(HWND*)lParam = FindWindowExA(NULL, hwnd, "WorkerW", NULL); // worker is progman's sibling located between progman and SHELLDLL_DefView
 
@@ -103,22 +104,40 @@ int main(){
 
     //origin is defaut to left most so no origin modification
 
+    HWND parent = IS_WIN_11 ? progman : worker;
+
+    SetThreadDpiAwarenessContext(GetWindowDpiAwarenessContext(parent));
+
+    DWORD ex = IS_WIN_11 ? (WS_EX_LAYERED | WS_EX_NOACTIVATE) : WS_EX_NOACTIVATE;
+
     HWND wallpaperWindow = CreateWindowExA(
-        0,
+        ex,
         "DynamicWallpaper",
         "MatrixxWallpaper",
-        WS_POPUP | WS_VISIBLE,
+        WS_CHILD,
         0,
         0,
         screenWidth,
         screenHeight,
-        NULL,
+        parent,
         NULL,
         windowClass.hInstance,
         NULL
     );
 
-    SetParent(wallpaperWindow, worker);
+    if(IS_WIN_11){
+        if (!SetLayeredWindowAttributes(wallpaperWindow, 0, 255, LWA_ALPHA))
+            std::cout << "SetLayeredWindowAttributes blad: " << GetLastError() << "\n";
+        SetParent(wallpaperWindow, progman);
+        SetWindowPos(
+            wallpaperWindow, 
+            worker, // in win 11 mode it is defwiew, change later
+            0, 0, 0, 0,
+            SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE
+        );
+    }
+    else
+        SetParent(wallpaperWindow, worker);
 
     MSG msg = {0};
 
